@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>CalmAid — Emergency First Aid AI</title>
+<title>CalmAid: Emergency First Aid AI</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
 <style>
   :root {
@@ -266,13 +266,13 @@
 <div class="container">
 
   <header>
-    <div class="badge"><div class="badge-dot"></div>AI First Aid · Live Streaming</div>
+    <div class="badge"><div class="badge-dot"></div>AI First Aid · Streaming</div>
     <h1>Calm<em>Aid</em></h1>
-    <p class="subtitle">Speak the emergency. Show the injury. Get calm, clear instructions — live.</p>
+    <p class="subtitle">Speak the emergency. Show the injury. Get calm, clear instructions streamed in real time.</p>
   </header>
 
   <div class="disclaimer-banner">
-    ⚠️ &nbsp;For general guidance only. Always call <strong>911</strong> for life-threatening emergencies.
+    ⚠️ &nbsp;For general guidance only. Always call your local emergency number (e.g., <strong>911</strong> US, <strong>112</strong> India/EU, <strong>999</strong> UK) for life-threatening emergencies.
   </div>
 
   <!-- Step 1: Voice -->
@@ -328,7 +328,7 @@
       <div class="response-header">
         <div class="response-header-left">
           <div class="response-dot"></div>
-          CalmAid · Live
+          CalmAid · Streaming
           <div class="waveform" id="waveform">
             <div class="wave-bar" style="height:8px"></div>
             <div class="wave-bar" style="height:14px"></div>
@@ -423,6 +423,47 @@ function startListening() {
   if (!SR) { micStatus.textContent = "❌ Use Chrome for mic support"; return; }
   recognition = new SR();
   recognition.continuous = true; recognition.interimResults = true; recognition.lang = "en-US";
+  
+  // Hands-free active listener setup
+  let audioContext, analyser, microphone, silenceTimer;
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioContext.createAnalyser();
+    microphone = audioContext.createMediaStreamSource(stream);
+    microphone.connect(analyser);
+    analyser.fftSize = 256;
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    
+    function checkSilence() {
+      if (!isListening) {
+        stream.getTracks().forEach(t => t.stop());
+        if(audioContext.state !== 'closed') audioContext.close();
+        return;
+      }
+      analyser.getByteFrequencyData(dataArray);
+      let sum = 0;
+      for(let i = 0; i < bufferLength; i++) sum += dataArray[i];
+      let avg = sum / bufferLength;
+      
+      if (avg < 10) { // Quiet
+        if (!silenceTimer) {
+          silenceTimer = setTimeout(() => {
+            const text = document.getElementById("userText").value.trim();
+            if (text && !submitBtn.disabled) {
+               stopListening();
+               document.getElementById("submitBtn").click();
+            }
+          }, 2500);
+        }
+      } else {
+        if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      }
+      requestAnimationFrame(checkSilence);
+    }
+    checkSilence();
+  }).catch(e => console.log("Audio permission denied for silence detection."));
+
   recognition.onstart = () => {
     isListening = true;
     micBtn.classList.add("listening");
@@ -469,9 +510,13 @@ snapBtn.addEventListener("click", async () => {
     video.srcObject = stream; await video.play();
     setTimeout(() => {
       const canvas = document.getElementById("camCanvas");
-      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-      canvas.getContext("2d").drawImage(video, 0, 0);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+      const MAX_WIDTH = 800;
+      let w = video.videoWidth;
+      let h = video.videoHeight;
+      if (w > MAX_WIDTH) { h = Math.round((MAX_WIDTH / w) * h); w = MAX_WIDTH; }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(video, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
       imageB64 = dataUrl.split(",")[1];
       preview.src = dataUrl; preview.classList.add("visible");
       clearImgBtn.style.display = "flex";
@@ -485,10 +530,21 @@ fileInput.addEventListener("change", (e) => {
   const file = e.target.files[0]; if (!file) return;
   const reader = new FileReader();
   reader.onload = (ev) => {
-    const dataUrl = ev.target.result;
-    imageB64 = dataUrl.split(",")[1];
-    preview.src = dataUrl; preview.classList.add("visible");
-    clearImgBtn.style.display = "flex";
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const MAX_WIDTH = 800;
+      let w = img.width;
+      let h = img.height;
+      if (w > MAX_WIDTH) { h = Math.round((MAX_WIDTH / w) * h); w = MAX_WIDTH; }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+      imageB64 = dataUrl.split(",")[1];
+      preview.src = dataUrl; preview.classList.add("visible");
+      clearImgBtn.style.display = "flex";
+    };
+    img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
 });
@@ -526,7 +582,10 @@ submitBtn.addEventListener("click", async () => {
       body: JSON.stringify({ text, image_b64: imageB64 })
     });
 
-    if (!res.ok) throw new Error(`Server error ${res.status}`);
+    if (!res.ok) {
+        if(res.status === 429) throw new Error("Too many requests (rate limit). Please wait a minute.");
+        throw new Error(`Server error ${res.status}`);
+    }
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -545,28 +604,41 @@ submitBtn.addEventListener("click", async () => {
 
       for (const line of lines) {
         if (!line.startsWith("data: ")) continue;
+        let payload;
         try {
-          const payload = JSON.parse(line.slice(6));
-          if (payload.error) throw new Error(payload.error);
-          if (payload.done) {
-            // Stream finished — flush remaining TTS buffer
-            flushTTSBuffer();
-            // Remove cursor
-            const cursor = body.querySelector(".cursor");
-            if (cursor) cursor.remove();
-            break;
-          }
-          if (payload.chunk) {
-            fullResponseText += payload.chunk;
-            // Update display — insert text before cursor
-            const cursor = body.querySelector(".cursor");
-            const textNode = document.createTextNode(payload.chunk);
-            if (cursor) body.insertBefore(textNode, cursor);
-            else body.appendChild(textNode);
-            // Feed to TTS queue
-            enqueueSentences(payload.chunk);
-          }
-        } catch (parseErr) { /* skip malformed */ }
+          payload = JSON.parse(line.slice(6));
+        } catch (parseErr) {
+          /* skip malformed */
+          continue;
+        }
+        if (payload.error) throw new Error(payload.error);
+        if (payload.done) {
+          // Stream finished — flush remaining TTS buffer
+          flushTTSBuffer();
+          // Remove cursor
+          const cursor = body.querySelector(".cursor");
+          if (cursor) cursor.remove();
+          break;
+        }
+        if (payload.chunk) {
+          // Clean JSON syntax out of the stream for clear voice & display
+          let cleanChunk = payload.chunk
+            .replace(/\{|\}|\[|\]/g, '')
+            .replace(/"reassurance":\s*"/g, '')
+            .replace(/"steps":\s*"/g, '')
+            .replace(/"warning":\s*"/g, '')
+            .replace(/","/g, '. ')
+            .replace(/"\s*,/g, '. ')
+            .replace(/"/g, '');
+            
+          fullResponseText += cleanChunk;
+          const cursor = body.querySelector(".cursor");
+          const textNode = document.createTextNode(cleanChunk);
+          if (cursor) body.insertBefore(textNode, cursor);
+          else body.appendChild(textNode);
+          // Feed to TTS queue
+          enqueueSentences(cleanChunk);
+        }
       }
     }
 
