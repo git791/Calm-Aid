@@ -4,7 +4,7 @@
 
 > Speak the emergency. Show the injury. Get calm, step-by-step instructions streamed in real time.
 
-CalmAid streams **Gemini 2.5 Flash** responses over Server-Sent Events (SSE) and uses the **browser's Web Speech API** for voice input and spoken playback. It does **not** use the Gemini Live API.
+CalmAid streams **Gemini 3.8 Flash** responses over Server-Sent Events (SSE) and uses the **browser's Web Speech API** for voice input and spoken playback. It does **not** use the Gemini Live API.
 
 **Gemini Live Agent Challenge · Live Agents category**
 
@@ -23,8 +23,8 @@ CalmAid is a multimodal AI first aid assistant. In an emergency, you:
 ## ✨ Features
 
 - 🎙️ **Voice input**: Browser Web Speech API with hands-free silence detection, no setup required
-- 👁️ **Vision**: Camera snap or image upload analyzed by Gemini 2.5 Flash
-- 📚 **Guidelines lookup**: Local knowledge base (`backend/data/*.txt`) indexed in ChromaDB via `text-embedding-004`
+- 👁️ **Vision**: Camera snap or image upload analyzed by Gemini 3.8 Flash
+- 📚 **Guidelines lookup**: Local knowledge base (`backend/data/*.txt`) indexed in ChromaDB via `gemini-embedding-2`
 - ⚡ **Streaming responses**: Response streams via Server-Sent Events (SSE)
 - 🔊 **Auto voice output**: Speaks in sentence chunks as they arrive using browser `SpeechSynthesis`
 - 🛡️ **Safety-first**: System prompt adds disclaimers and tells users to call local emergency services (e.g., 911 / 112 / 999)
@@ -44,8 +44,8 @@ User (Chrome Browser, frontend/index.html)
     ▼  POST /api/aid/stream (SSE)
 FastAPI Backend (backend/main.py, Google Cloud Run)
     │
-    ├── ChromaDB + text-embedding-004 (searches backend/data/*.txt)
-    ├── google-genai SDK → Gemini 2.5 Flash (Vision + SSE streaming)
+    ├── ChromaDB + gemini-embedding-2 (searches backend/data/*.txt)
+    ├── google-genai SDK → Gemini 3.8 Flash (Vision + SSE streaming)
     ├── slowapi rate limiter (5 requests/min per IP)
     └── Secret Manager (API key)
 ```
@@ -132,8 +132,8 @@ The script automatically:
 | Voice Input | Web Speech API (browser-native) |
 | Voice Output | Web Speech Synthesis API (browser-native) |
 | Backend | FastAPI + Uvicorn + SlowAPI |
-| AI Model | Gemini 2.5 Flash (`google-genai` SDK) |
-| RAG | ChromaDB + `text-embedding-004` |
+| AI Model | Gemini 3.8 Flash (`google-genai` SDK) |
+| RAG | ChromaDB + `gemini-embedding-2` |
 | Streaming | Server-Sent Events (SSE) |
 | Hosting | Google Cloud Run |
 | Secrets | Google Secret Manager |
@@ -154,7 +154,7 @@ Calm-Aid/
 │   └── index.html       # Full UI (HTML, CSS, JS, GSAP)
 ├── scripts/
 │   └── deploy.sh        # One-command Cloud Run deployment
-├── Dockerfile           # Alpine-based Python container
+├── Dockerfile           # Python 3.11-slim container
 ├── LICENSE              # MIT License
 ├── requirements.txt
 ├── .env.example

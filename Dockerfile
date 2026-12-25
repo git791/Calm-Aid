@@ -1,11 +1,13 @@
-FROM python:3.11-alpine
+FROM python:3.11-slim
 
 WORKDIR /app
 
-# Alpine needs these for Pillow
-RUN apk add --no-cache \
-    gcc musl-dev \
-    jpeg-dev zlib-dev libffi-dev
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libjpeg62-turbo-dev \
+    zlib1g-dev \
+    libffi-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

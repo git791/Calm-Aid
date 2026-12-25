@@ -49,7 +49,7 @@ def load_rag_data():
                 for j, chunk in enumerate(chunks):
                     # Embed using Gemini
                     res = client.models.embed_content(
-                        model="text-embedding-004",
+                        model="gemini-embedding-2",
                         contents=chunk
                     )
                     embedding = res.embeddings[0].values
@@ -64,16 +64,12 @@ load_rag_data()
 
 SYSTEM_PROMPT = """You are CalmAid, an emergency first aid voice assistant.
 Rules:
-- Give numbered, step-by-step first aid instructions. Be concise.
+- Give numbered, step-by-step first aid instructions in plain text. Be concise.
 - Never diagnose. Never prescribe medication.
+- Always remind the user to call local emergency services (e.g., 911, 112, 999) for serious or life-threatening emergencies.
 - Keep total response under 130 words — it will be read aloud.
 - If an image is provided, describe what you observe and tailor advice to it.
 - Use the provided context if relevant."""
-
-class FirstAidResponse(BaseModel):
-    reassurance: str
-    steps: list[str]
-    warning: str
 
 class AidRequest(BaseModel):
     text: str = ""
@@ -82,13 +78,11 @@ class AidRequest(BaseModel):
 def stream_gemini(parts):
     try:
         response = client.models.generate_content_stream(
-            model="gemini-2.5-flash",
+            model="gemini-3.8-flash",
             contents=parts,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
                 max_output_tokens=300,
-                response_mime_type="application/json",
-                response_schema=FirstAidResponse,
             )
         )
         for chunk in response:
@@ -110,7 +104,7 @@ def stream_aid(request: Request, req: AidRequest):
     # RAG Retrieval
     context = ""
     if req.text.strip() and collection.count() > 0:
-        res = client.models.embed_content(model="text-embedding-004", contents=req.text.strip())
+        res = client.models.embed_content(model="gemini-embedding-2", contents=req.text.strip())
         query_emb = res.embeddings[0].values
         results = collection.query(query_embeddings=[query_emb], n_results=2)
         if results and results["documents"] and results["documents"][0]:

@@ -621,23 +621,13 @@ submitBtn.addEventListener("click", async () => {
           break;
         }
         if (payload.chunk) {
-          // Clean JSON syntax out of the stream for clear voice & display
-          let cleanChunk = payload.chunk
-            .replace(/\{|\}|\[|\]/g, '')
-            .replace(/"reassurance":\s*"/g, '')
-            .replace(/"steps":\s*"/g, '')
-            .replace(/"warning":\s*"/g, '')
-            .replace(/","/g, '. ')
-            .replace(/"\s*,/g, '. ')
-            .replace(/"/g, '');
-            
-          fullResponseText += cleanChunk;
+          fullResponseText += payload.chunk;
           const cursor = body.querySelector(".cursor");
-          const textNode = document.createTextNode(cleanChunk);
+          const textNode = document.createTextNode(payload.chunk);
           if (cursor) body.insertBefore(textNode, cursor);
           else body.appendChild(textNode);
           // Feed to TTS queue
-          enqueueSentences(cleanChunk);
+          enqueueSentences(payload.chunk);
         }
       }
     }
