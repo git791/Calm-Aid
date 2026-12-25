@@ -2,6 +2,8 @@
 
 ![CalmAid demo](docs/demo.gif)
 
+*Demo preview (sample response).*
+
 > Speak the emergency. Show the injury. Get calm, step-by-step instructions streamed in real time.
 
 CalmAid streams **Gemini 3.8 Flash** responses over Server-Sent Events (SSE) and uses the **browser's Web Speech API** for voice input and spoken playback. It does **not** use the Gemini Live API.
