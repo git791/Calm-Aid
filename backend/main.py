@@ -82,7 +82,7 @@ def stream_gemini(parts):
             contents=parts,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
-                max_output_tokens=300,
+                max_output_tokens=4096,
             )
         )
         for chunk in response:

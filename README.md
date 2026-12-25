@@ -61,7 +61,7 @@ FastAPI Backend (backend/main.py, Google Cloud Run)
 ## 🚀 Local Setup
 
 ### Prerequisites
-- Python 3.11+
+- Python 3.11 or 3.12
 - Chrome browser
 - Gemini API key → [aistudio.google.com](https://aistudio.google.com)
 
